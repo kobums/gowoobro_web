@@ -70,6 +70,9 @@
     "history": "이전 버전 보기",
     "current": "현재",
     "old_notice": "이 문서는 이전 버전입니다.",
-    "view_current": "현재 버전 보기"
+    "view_current": "현재 버전 보기",
+    "upcoming_notice": "{date}부터 새 버전이 시행됩니다.",
+    "view_version": "버전 {version} 보기",
+    "pending_notice": "아직 시행 전인 버전입니다. {date}부터 시행됩니다."
   }
 }

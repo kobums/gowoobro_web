@@ -70,6 +70,9 @@
     "history": "Previous versions",
     "current": "current",
     "old_notice": "You are viewing a previous version.",
-    "view_current": "View the current version"
+    "view_current": "View the current version",
+    "upcoming_notice": "A new version takes effect on {date}.",
+    "view_version": "View version {version}",
+    "pending_notice": "This version is not yet in effect. It takes effect on {date}."
   }
 }
