@@ -252,6 +252,14 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
 
   const isPending = (doc: LegalDoc) => doc.effectivedate > today;
 
+  // 서버(gowoobro_go models.supersededLegaldoc)와 같은 규칙이다. 이 버전이 한 번도 현재 버전이 되지 못해
+  // 공개 페이지에 나오지 않는지 본다. 같은 문서(종류·언어)에 더 높은 버전이 먼저 시행되거나, 이 버전이 시행 전인데
+  // 더 높은 버전이 같은 날 시행되는 경우다. 이미 시행된 같은 날 버전은 그날 고쳐 올렸을 수 있어 이전 버전에 남는다.
+  const isSuperseded = (doc: LegalDoc, group: LegalDoc[]) =>
+    group.some(other => other.version > doc.version && (
+      other.effectivedate < doc.effectivedate || (other.effectivedate === doc.effectivedate && doc.effectivedate > today)
+    ));
+
   const startNewVersion = (doc: LegalDoc) => {
     setCustomType(!PRESETS[doc.type]);
     setForm({ type: doc.type, lang: doc.lang, title: doc.title, body: doc.body, effectivedate: today });
@@ -310,8 +318,25 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
       return;
     }
 
+    // 등록·수정한 뒤 공개 페이지에서 사라지는 버전이 있으면 먼저 알린다(isSuperseded). 이미 '시행 예정'으로
+    // 알린 버전이나 '이전 버전' 목록에 있던 버전이 숨으면, 이용자가 받은 링크와 이전 방침 안내가 깨진다.
+    // 새 버전은 서버가 같은 종류·언어의 가장 높은 버전 + 1 로 매긴다.
+    const original = form.id ? docs.find(d => d.id === form.id) : undefined;
+    const group = docs.filter(d => d.type === (original?.type ?? type) && d.lang === (original?.lang ?? form.lang));
+    const changed: LegalDoc = original
+      ? { ...original, effectivedate: form.effectivedate }
+      : { id: 0, project: projectId, type, lang: form.lang, version: Math.max(0, ...group.map(d => d.version)) + 1, title: form.title, body: form.body, effectivedate: form.effectivedate };
+    const after = [...group.filter(d => d.id !== changed.id), changed];
+    const hidden = group.filter(d => !isSuperseded(d, group) && isSuperseded(d.id === changed.id ? changed : d, after));
+    if (hidden.length > 0) {
+      const list = hidden.map(d => `버전 ${d.version}(시행 ${d.effectivedate})`).join(', ');
+      if (!confirm(`이대로 저장하면 공개 페이지에서 사라지는 버전이 있습니다: ${list}. 더 높은 버전이 먼저 시행돼 현재 버전이 되지 못하기 때문입니다. 이미 알린 버전이면 이용자가 받은 링크도 열리지 않습니다. 계속할까요?`)) {
+        return;
+      }
+    }
+
     const publishesNow = form.effectivedate <= today;
-    if (publishesNow && !confirm('시행일이 오늘 이전이라 등록 즉시 공개되고, 공개된 뒤에는 수정·삭제할 수 없습니다. 계속할까요?')) {
+    if (publishesNow && !confirm('시행일이 오늘이거나 지나서 미리 알리지 않고 바로 시행되고, 그 뒤에는 수정·삭제할 수 없습니다. 계속할까요?')) {
       return;
     }
 
@@ -346,6 +371,8 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
       <Title>{project.title} — 약관 관리</Title>
       <Hint>
         문서를 등록하면 /{lang}/app/{project.id}/종류 주소로 바로 공개됩니다. 이 주소를 스토어 등록 정보와 앱 안 링크에 쓰세요.
+        시행일이 미래인 버전은 등록하는 즉시 &lsquo;시행 예정&rsquo;으로 알립니다 — 현재 버전 위에 시행일과 그 버전 링크가 뜹니다.
+        더 높은 버전이 먼저 시행되는 버전(시행 전이면 같은 날도)은 현재 버전이 되지 못해 공개하지 않고 &lsquo;공개 안 됨&rsquo;으로 표시합니다.
       </Hint>
 
       {groups.length === 0 && <Card>아직 등록된 문서가 없습니다. 아래에서 첫 버전을 등록하세요.</Card>}
@@ -359,11 +386,8 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
           <Card key={`${head.type}/${head.lang}`}>
             <GroupHead>
               <strong>{head.type} · {head.lang}</strong>
-              {live ? (
-                <a href={path} target="_blank" rel="noreferrer">{path}</a>
-              ) : (
-                <span style={{ fontSize: '0.85rem', color: '#6b7280' }}>시행된 버전이 없어 아직 비공개</span>
-              )}
+              {/* 이 언어에 시행된 버전이 없으면 공개 주소에는 한국어 문서나 시행 예정 버전이 보인다. */}
+              <a href={path} target="_blank" rel="noreferrer">{path}</a>
             </GroupHead>
 
             {group.map(doc => (
@@ -371,8 +395,10 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
                 <span>v{doc.version}</span>
                 <span>{doc.title}</span>
                 <span>시행 {doc.effectivedate}</span>
-                {isPending(doc) ? (
-                  <Badge tone="pending">시행 전</Badge>
+                {isSuperseded(doc, group) ? (
+                  <Badge tone="past" title="더 높은 버전이 먼저 시행돼 현재 버전이 되지 못합니다. 공개 페이지에 나오지 않습니다.">공개 안 됨</Badge>
+                ) : isPending(doc) ? (
+                  <Badge tone="pending">시행 예정</Badge>
                 ) : doc.id === live?.id ? (
                   <Badge tone="live">현재</Badge>
                 ) : (
@@ -438,7 +464,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
               value={form.effectivedate}
               onChange={e => setForm(f => ({ ...f, effectivedate: e.target.value }))}
             />
-            <small>이 날부터 공개됩니다. 미래 날짜면 그때까지 수정할 수 있습니다.</small>
+            <small>이 날부터 시행됩니다. 미래 날짜면 등록하는 즉시 &lsquo;시행 예정&rsquo;으로 알리고, 그날까지 수정·삭제할 수 있습니다.</small>
           </Field>
         </Fields>
 

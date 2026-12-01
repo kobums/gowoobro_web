@@ -28,7 +28,7 @@ app/
 │   │   ├── answers/page.tsx # Admin Q&A management — list questions, write answers
 │   │   └── projects/        # Project CRUD admin pages ([id]/legal = 약관 버전 관리)
 │   ├── app/[id]/page.tsx    # Individual app detail page
-│   └── app/[id]/[doc]/page.tsx  # 약관·개인정보 처리방침 (DB 의 legaldoc_tb 를 그린다, ?v= 로 이전 버전)
+│   └── app/[id]/[doc]/page.tsx  # 약관·개인정보 처리방침 (DB 의 legaldoc_tb 를 그린다, ?v= 로 이전·시행 예정 버전)
 ├── components/
 │   ├── ChatInterface.tsx    # Question submission form + hint toast
 │   ├── FAB.tsx              # Floating action button + IP-based Q&A history panel
@@ -59,7 +59,13 @@ app/
 
 - 이 주소는 스토어 등록 정보와 앱 안 링크에 박힌다. 경로 구조를 바꾸지 않는다.
 - 고치지 않고 쌓는다. 시행일이 지난 버전은 서버가 수정·삭제를 409 로 막는다. 바꾸려면 새 버전을 등록한다.
-- 요청한 언어의 문서가 없으면 한국어 문서가 나온다.
+- 시행일이 아직 오지 않은 버전은 '시행 예정'으로 미리 알린다. 개인정보 처리방침은 바꾸기 전에 바뀌는 날과 내용을 알려야 한다.
+  - 현재 버전 위에 "{시행일}부터 새 버전이 시행됩니다"와 그 버전 링크(`?v=`)를 띄운다. 어느 버전이 시행 예정인지는 서버의 `upcoming` 이 정한다.
+  - 한 번도 현재 버전이 되지 못하는 버전은 서버가 내주지 않는다. 더 높은 버전이 먼저 시행되는 버전과, 시행 전인데 더 높은 버전이 같은 날 시행되는 버전이다. 이미 시행된 같은 날 버전은 그날 고쳐 올렸을 수 있어 이전 버전에 남긴다. 관리 화면은 같은 규칙으로 '공개 안 됨'을 표시한다.
+  - 시행된 버전이 하나도 없으면 가장 먼저 시행될 버전을 보여 주고, 그 뒤 버전들의 링크를 단다.
+  - 아래 '이전 버전 보기' 목록에는 시행된 버전만 둔다. 앱 처리방침이 이 이름으로 이전 방침 위치를 안내한다(fottrain 11절).
+  - `?v=` 는 이 페이지의 버전 목록(`versions`·`upcoming`)에 있는 id 만 연다.
+- 요청한 언어에 시행된 문서가 없으면 한국어 문서가 나온다(그동안 그 언어의 시행 예정 버전은 알리지 않는다). 어느 언어에도 시행된 문서가 없으면 요청한 언어, 없으면 한국어의 시행 예정 버전이 나온다.
 - 본문은 `LegalDocBody`(react-markdown + GFM)가 그린다. 본문 속 HTML 은 실행되지 않는다.
 - 페이지는 앱 웹뷰에서 열리므로 사이트 Header/Footer 를 붙이지 않는다.
 
