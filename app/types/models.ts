@@ -54,7 +54,7 @@ export interface LegalDoc {
   version: number;
   title: string;
   body: string;
-  /** 시행일 YYYY-MM-DD. 이 날부터 공개된다. */
+  /** 시행일 YYYY-MM-DD. 이 날부터 시행된다. 그 전에는 '시행 예정'으로 미리 공개된다(서버의 upcoming). */
   effectivedate: string;
   date?: string;
 }

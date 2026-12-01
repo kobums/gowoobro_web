@@ -53,7 +53,11 @@ const load = cache(async (lang: string, id: string, doc: string, v: string): Pro
     if (!wanted) return null;
     if (wanted === currentId) return { ...current, project, currentId };
 
-    // ?v= 는 누구나 바꿔 넣을 수 있다. 이 주소의 프로젝트·문서 종류와 맞는 버전만 보여준다.
+    // ?v= 는 누구나 바꿔 넣을 수 있다. 이 페이지의 버전 목록(시행된 버전·시행 예정 버전)에 있는 것만 연다.
+    // 다른 언어·다른 문서의 id 나 서버가 공개하지 않는 버전은 404 다.
+    const listed = [...(current.versions ?? []), ...(current.upcoming ?? [])].some(x => x.id === wanted);
+    if (!listed) return null;
+
     const other = await getLegalDoc(wanted);
     if (!other.item || other.item.project !== projectId || other.item.type !== doc) return null;
 
@@ -97,20 +101,36 @@ export default async function LegalDocPage({ params, searchParams }: { params: P
   const isCurrent = item.id === currentId;
   // 서버 기준 오늘(한국 시간)보다 시행일이 늦으면 아직 시행 전인 버전이다.
   const isUpcoming = !!today && item.effectivedate > today;
+  // 보고 있는 버전 다음에 시행될 버전들. 현재 버전을 보면 시행 예정 전부, 시행 예정 버전을 보면 그 뒤의 것들이다.
+  // (시행된 버전이 아직 없으면 첫 시행 예정 버전이 기본으로 보이므로, 그 뒤 버전의 링크도 여기서 나간다.)
+  const next = isCurrent ? upcoming : isUpcoming ? upcoming.filter(u => u.effectivedate > item.effectivedate) : [];
   const versionLabel = (version: number) => t.version.replace('{version}', String(version));
 
+  // 본문은 문서의 언어(item.lang)지만, 안내·날짜·버전 목록은 주소의 언어(lang)로 쓴다. 화면 읽기 프로그램이
+  // 알맞은 말로 읽도록 lang 을 따로 단다(/en 에 한국어 문서가 대신 나올 때 둘이 다르다).
   return (
     <Page lang={item.lang}>
       <Column>
         <AppLink href={`/${lang}/app/${project.id}`}>{project.title}</AppLink>
         <DocTitle>{item.title}</DocTitle>
-        <Meta>
+        <Meta lang={lang}>
           {t.effective} {formatDate(item.effectivedate, lang)} · {versionLabel(item.version)}
         </Meta>
 
-        {isCurrent && upcoming.length > 0 && (
-          <Notice>
-            {upcoming.map(u => (
+        {(!isCurrent || next.length > 0) && (
+          <Notice lang={lang}>
+            {isUpcoming ? (
+              <p>
+                {t.pending_notice.replace('{date}', formatDate(item.effectivedate, lang))}
+                {currentId !== null && <>{' '}<a href={base}>{t.view_current}</a></>}
+              </p>
+            ) : !isCurrent && (
+              <p>
+                {t.old_notice}{' '}
+                <a href={base}>{t.view_current}</a>
+              </p>
+            )}
+            {next.map(u => (
               <p key={u.id}>
                 {t.upcoming_notice.replace('{date}', formatDate(u.effectivedate, lang))}{' '}
                 <a href={`${base}?v=${u.id}`}>{t.view_version.replace('{version}', String(u.version))}</a>
@@ -119,28 +139,10 @@ export default async function LegalDocPage({ params, searchParams }: { params: P
           </Notice>
         )}
 
-        {isUpcoming && (
-          <Notice>
-            <p>
-              {t.pending_notice.replace('{date}', formatDate(item.effectivedate, lang))}
-              {currentId !== null && <>{' '}<a href={base}>{t.view_current}</a></>}
-            </p>
-          </Notice>
-        )}
-
-        {!isCurrent && !isUpcoming && (
-          <Notice>
-            <p>
-              {t.old_notice}{' '}
-              <a href={base}>{t.view_current}</a>
-            </p>
-          </Notice>
-        )}
-
         <LegalDocBody body={item.body} />
 
         {versions.length > 1 && (
-          <History>
+          <History lang={lang}>
             <summary>{t.history}</summary>
             <ul>
               {versions.map((v, i) => (

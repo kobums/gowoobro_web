@@ -43,7 +43,8 @@ export const Meta = styled.p`
 `;
 
 // 본문 위 안내(이전 버전, 시행 예정 버전). 안내 한 줄이 <p> 하나다.
-// 본문(LegalDocBody)처럼 낱말 중간에서 줄을 바꾸지 않고, 링크는 통째로 다음 줄로 넘긴다.
+// 본문(LegalDocBody)처럼 낱말 중간에서 줄을 바꾸지 않고, 링크는 통째로 다음 줄로 넘긴다(inline-block).
+// 글자를 크게 키워 링크가 한 줄보다 길어지면 그때만 링크 안에서 줄을 바꾼다(max-width).
 // 문장과 링크 사이는 여백 대신 띄어쓰기로 띄운다 — 링크가 다음 줄로 넘어가면 띄어쓰기가 사라져 들여 쓰이지 않는다.
 export const Notice = styled.div`
   margin: 0 0 2rem;
@@ -58,7 +59,7 @@ export const Notice = styled.div`
 
   p { margin: 0; }
   p + p { margin-top: 0.375rem; }
-  a { color: #6d28d9; font-weight: 600; white-space: nowrap; }
+  a { color: #6d28d9; font-weight: 600; display: inline-block; max-width: 100%; }
 `;
 
 export const History = styled.details`
