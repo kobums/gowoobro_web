@@ -252,10 +252,13 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
 
   const isPending = (doc: LegalDoc) => doc.effectivedate > today;
 
-  // 서버(gowoobro_go models.SplitLegaldocs)와 같은 규칙이다. 같은 문서(종류·언어)에 더 높은 버전이 같은 날이나
-  // 먼저 시행되면 이 버전은 한 번도 현재 버전이 되지 못해, 시행 전이든 뒤든 공개 페이지에 나오지 않는다.
+  // 서버(gowoobro_go models.supersededLegaldoc)와 같은 규칙이다. 이 버전이 한 번도 현재 버전이 되지 못해
+  // 공개 페이지에 나오지 않는지 본다. 같은 문서(종류·언어)에 더 높은 버전이 먼저 시행되거나, 이 버전이 시행 전인데
+  // 더 높은 버전이 같은 날 시행되는 경우다. 이미 시행된 같은 날 버전은 그날 고쳐 올렸을 수 있어 이전 버전에 남는다.
   const isSuperseded = (doc: LegalDoc, group: LegalDoc[]) =>
-    group.some(other => other.version > doc.version && other.effectivedate <= doc.effectivedate);
+    group.some(other => other.version > doc.version && (
+      other.effectivedate < doc.effectivedate || (other.effectivedate === doc.effectivedate && doc.effectivedate > today)
+    ));
 
   const startNewVersion = (doc: LegalDoc) => {
     setCustomType(!PRESETS[doc.type]);
@@ -327,7 +330,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
     const hidden = group.filter(d => !isSuperseded(d, group) && isSuperseded(d.id === changed.id ? changed : d, after));
     if (hidden.length > 0) {
       const list = hidden.map(d => `버전 ${d.version}(시행 ${d.effectivedate})`).join(', ');
-      if (!confirm(`이대로 저장하면 공개 페이지에서 사라지는 버전이 있습니다: ${list}. 더 높은 버전이 같은 날이나 먼저 시행되기 때문입니다. 이미 알린 버전이면 이용자가 받은 링크도 열리지 않습니다. 계속할까요?`)) {
+      if (!confirm(`이대로 저장하면 공개 페이지에서 사라지는 버전이 있습니다: ${list}. 더 높은 버전이 먼저 시행돼 현재 버전이 되지 못하기 때문입니다. 이미 알린 버전이면 이용자가 받은 링크도 열리지 않습니다. 계속할까요?`)) {
         return;
       }
     }
@@ -369,7 +372,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
       <Hint>
         문서를 등록하면 /{lang}/app/{project.id}/종류 주소로 바로 공개됩니다. 이 주소를 스토어 등록 정보와 앱 안 링크에 쓰세요.
         시행일이 미래인 버전은 등록하는 즉시 &lsquo;시행 예정&rsquo;으로 알립니다 — 현재 버전 위에 시행일과 그 버전 링크가 뜹니다.
-        더 높은 버전이 같은 날이나 먼저 시행되는 버전은 현재 버전이 되지 못해 알리지 않고 &lsquo;공개 안 됨&rsquo;으로 표시합니다.
+        더 높은 버전이 먼저 시행되는 버전(시행 전이면 같은 날도)은 현재 버전이 되지 못해 공개하지 않고 &lsquo;공개 안 됨&rsquo;으로 표시합니다.
       </Hint>
 
       {groups.length === 0 && <Card>아직 등록된 문서가 없습니다. 아래에서 첫 버전을 등록하세요.</Card>}
@@ -393,7 +396,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
                 <span>{doc.title}</span>
                 <span>시행 {doc.effectivedate}</span>
                 {isSuperseded(doc, group) ? (
-                  <Badge tone="past" title="더 높은 버전이 같은 날이나 먼저 시행돼 현재 버전이 되지 못합니다. 공개 페이지에 나오지 않습니다.">공개 안 됨</Badge>
+                  <Badge tone="past" title="더 높은 버전이 먼저 시행돼 현재 버전이 되지 못합니다. 공개 페이지에 나오지 않습니다.">공개 안 됨</Badge>
                 ) : isPending(doc) ? (
                   <Badge tone="pending">시행 예정</Badge>
                 ) : doc.id === live?.id ? (
