@@ -311,7 +311,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
     }
 
     const publishesNow = form.effectivedate <= today;
-    if (publishesNow && !confirm('시행일이 오늘 이전이라 등록 즉시 공개되고, 공개된 뒤에는 수정·삭제할 수 없습니다. 계속할까요?')) {
+    if (publishesNow && !confirm('시행일이 오늘이거나 지나서 등록 즉시 현재 버전이 되고, 그 뒤에는 수정·삭제할 수 없습니다. 계속할까요?')) {
       return;
     }
 
@@ -346,6 +346,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
       <Title>{project.title} — 약관 관리</Title>
       <Hint>
         문서를 등록하면 /{lang}/app/{project.id}/종류 주소로 바로 공개됩니다. 이 주소를 스토어 등록 정보와 앱 안 링크에 쓰세요.
+        시행일이 미래인 버전은 그날까지 &lsquo;시행 예정&rsquo;으로 알립니다 — 현재 버전 위에 시행일과 그 버전 링크가 뜹니다.
       </Hint>
 
       {groups.length === 0 && <Card>아직 등록된 문서가 없습니다. 아래에서 첫 버전을 등록하세요.</Card>}
@@ -359,11 +360,8 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
           <Card key={`${head.type}/${head.lang}`}>
             <GroupHead>
               <strong>{head.type} · {head.lang}</strong>
-              {live ? (
-                <a href={path} target="_blank" rel="noreferrer">{path}</a>
-              ) : (
-                <span style={{ fontSize: '0.85rem', color: '#6b7280' }}>시행된 버전이 없어 아직 비공개</span>
-              )}
+              {/* 시행된 버전이 없어도 공개 주소는 시행 예정 버전을 미리 보여 준다. */}
+              <a href={path} target="_blank" rel="noreferrer">{path}</a>
             </GroupHead>
 
             {group.map(doc => (
@@ -438,7 +436,7 @@ export default function ProjectLegalPage({ params }: { params: Promise<{ lang: s
               value={form.effectivedate}
               onChange={e => setForm(f => ({ ...f, effectivedate: e.target.value }))}
             />
-            <small>이 날부터 공개됩니다. 미래 날짜면 그때까지 수정할 수 있습니다.</small>
+            <small>이 날부터 현재 버전이 됩니다. 미래 날짜면 등록하는 즉시 &lsquo;시행 예정&rsquo;으로 알리고, 그날까지 수정·삭제할 수 있습니다.</small>
           </Field>
         </Fields>
 
