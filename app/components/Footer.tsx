@@ -486,7 +486,7 @@ export default function Footer({ dict, lang, projects = [] }: { dict?: any, lang
             <ColumnTitle>{t.contact}</ColumnTitle>
             <Divider />
             <LinkList>
-              <LinkItem><a href="mailto:kobums@naver.com">{t.email}</a></LinkItem>
+              <LinkItem><a href="mailto:contact@gowoobro.com">{t.email}</a></LinkItem>
               <LinkItem><a href="https://open.kakao.com/o/sdtS7Hlh" target="_blank" rel="noreferrer">{t.kakao}</a></LinkItem>
             </LinkList>
           </LinkColumn>
